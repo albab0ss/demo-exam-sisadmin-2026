@@ -1,0 +1,51 @@
+---
+- name: Установка и настройка веб-сервера Nginx на Альт Сервер
+  hosts: webservers
+  become: yes
+
+  vars:
+    web_root: "/var/www/html"
+    server_name: "{{ ansible_hostname }}"
+
+  tasks:
+    - name: Обновить кэш репозиториев и установить Nginx
+      ansible.builtin.package:
+        name: nginx
+        state: present
+        update_cache: yes
+        cache_valid_time: 3600
+      # В ALT Linux модуль package использует apt-rpm[reference:1]
+
+    - name: Создать корневую директорию для сайта
+      ansible.builtin.file:
+        path: "{{ web_root }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Разместить тестовую страницу
+      ansible.builtin.copy:
+        content: |
+          <!DOCTYPE html>
+          <html>
+          <head><title>Добро пожаловать на {{ server_name }}</title></head>
+          <body><h1>Веб-сервер Nginx успешно установлен на Альт Сервер</h1></body>
+          </html>
+        dest: "{{ web_root }}/index.html"
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Перезапустить nginx
+
+    - name: Убедиться, что Nginx запущен и добавлен в автозагрузку
+      ansible.builtin.systemd:
+        name: nginx
+        state: started
+        enabled: yes
+
+  handlers:
+    - name: Перезапустить nginx
+      ansible.builtin.systemd:
+        name: nginx
+        state: restarted
